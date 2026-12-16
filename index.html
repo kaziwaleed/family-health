@@ -370,7 +370,7 @@ function filterRows(){
   const q=(S.q||'').toLowerCase().trim();
   document.querySelectorAll('[data-grp]').forEach(g=>{let any=0; g.querySelectorAll('.row').forEach(r=>{const ok=!q||r.querySelector('.n').textContent.toLowerCase().includes(q); r.classList.toggle('hidden',!ok); any+=ok}); g.classList.toggle('hidden',!any)});
 }
-const KIND={lab:'Lab report',imaging:'Scan / imaging',visit:'Doctor visit',rx:'Prescription',order:'Tests ordered'};
+const KIND={lab:'Lab report',imaging:'Scan / imaging',visit:'Doctor visit',rx:'Prescription',order:'Tests ordered',vaccine:'Vaccination'};
 function timeline(pid){
   const items=[...D.reports.filter(r=>r.p===pid).map(r=>({t:'rep',d:r.d,r})),...D.docs.filter(d=>d.p===pid).map(d=>({t:'doc',d:d.d,doc:d}))].sort((a,b)=>b.d.localeCompare(a.d));
   let h='', yr='';
