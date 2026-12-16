@@ -345,7 +345,7 @@ function renderHome(){
     return `<button class="pcard" onclick="go('#/p/${p.id}')"><div class="hd"><span class="av lg" style="background:${p.color}1f">${p.emoji}</span><div><div class="nm">${esc(p.name)}</div><div class="rl">${esc(p.role)} · ${ageOf(p)}</div></div></div>
       <div class="meta">${n||docs?`<span class="chip brand">${n} results</span>${docs?`<span class="chip">${docs} visits & meds</span>`:''}`:'<span class="chip">No records yet</span>'}${ld?`<span class="chip">Last: ${fmtShort(ld)}</span>`:''}${watchCount(p.id)?`<span class="chip bad">${watchCount(p.id)} to watch</span>`:''}</div>${wtxt}</button>`;
   }).join('');
-  shell('Family Health',`<div class="hello"><h2>Hi 👋</h2><p>Tap anyone to see their results, trends and original reports.</p></div><div class="grid">${cards}</div>`);
+  shell('Family Health',`<div class="hello"><h2>Hi 👋 ${KEYS.couple?'Waleed':'Wahid'} family</h2><p>Tap anyone to see their results, trends and original reports.</p></div><div class="grid">${cards}</div>`);
 }
 
 function row(r,pid,showDate=true){
@@ -438,6 +438,12 @@ function openSheet(html,after){
   history.pushState({sheet:STACK.length},'',location.hash);
   showSheet(entry); return entry;
 }
+// Swap the panel in place (e.g. hopping between dates of the same test) without adding a back step.
+function replaceSheet(html,after){
+  if(!STACK.length) return openSheet(html,after);
+  const entry={html,after,seq:++SEQ}; STACK[STACK.length-1]=entry;
+  history.replaceState({sheet:STACK.length},'',location.hash); showSheet(entry); return entry;
+}
 function closeSheet(){ if(STACK.length) history.back(); }
 function onPop(){
   if(STACK.length){ STACK.pop(); STACK.length?showSheet(STACK[STACK.length-1]):hideSheet(); return true; }
@@ -483,20 +489,28 @@ function chartSVG(h,k){
   return `<svg class="chart" viewBox="0 0 ${W} ${H}">${yt}${band}<path d="${path}" fill="none" stroke="var(--line2)" stroke-width="2.2" stroke-linejoin="round"/>${dots}
    <text x="${pl}" y="${H-6}" font-size="10" fill="var(--axis)">${fmtShort(pts[0].d)}</text><text x="${W-pr}" y="${H-6}" font-size="10" fill="var(--axis)" text-anchor="end">${fmtShort(pts[pts.length-1].d)}</text></svg>`;
 }
-function openResult(i){
+function openResult(i,replace){
   const r=D.results[i]; const t=TESTS[r.k]; const p=personById(r.p);
   const h=histOf(r.p,r.k);
-  const hist=h.slice().reverse().map(x=>`<button class="hrow" style="width:100%" onclick="openResult(${D.results.indexOf(x)})"><span class="dt">${fmtD(x.d)}${x===r?' · this one':''}</span><span class="hv" style="color:${x.st==='low'||x.st==='high'?'var(--bad)':x.st==='borderline'?'var(--warnval)':'var(--ink)'}">${esc(fmtV(x))} ${x.kind==='num'?esc(t.unit):''}</span></button>`).join('');
+  const hist=h.slice().reverse().map(x=>`<button class="hrow" style="width:100%" onclick="openResult(${D.results.indexOf(x)},true)"><span class="dt">${fmtD(x.d)}${x===r?' · this one':''}</span><span class="hv" style="color:${x.st==='low'||x.st==='high'?'var(--bad)':x.st==='borderline'?'var(--warnval)':'var(--ink)'}">${esc(fmtV(x))} ${x.kind==='num'?esc(t.unit):''}</span></button>`).join('');
   const f=D.files[`${r.src}:${r.pg}`];
-  openSheet(`<div class="sh-top"><div style="flex:1"><h2>${esc(t.name)}</h2><div class="sub">${esc(p.name)} · ${fmtD(r.d)}${hospOf(r.src)?' · '+esc(hospOf(r.src)):''}</div></div>${X}</div>
+  (replace?replaceSheet:openSheet)(`<div class="sh-top"><div style="flex:1"><h2>${esc(t.name)}</h2><div class="sub">${esc(p.name)} · ${fmtD(r.d)}${hospOf(r.src)?' · '+esc(hospOf(r.src)):''}</div></div>${X}</div>
   <div class="sh-body">${sliderHTML(r)}
    <div class="info">${esc(t.info)}</div>
    ${r.note?`<div class="note">${esc(r.note)}</div>`:''}
    ${(D.ptnotes||{})[r.p+':'+r.k]?`<div class="ctx">${esc(D.ptnotes[r.p+':'+r.k])}</div>`:''}
    ${t.ctx?`<div class="ctx">${esc(t.ctx)}</div>`:''}
    ${h.length>1?`<div class="sub-t">Trend</div>${chartSVG(h,r.k)}<div class="hist" style="margin-top:10px">${hist}</div>`:''}
-   ${f?`<button class="btn2" onclick="openFile('${r.src}',[${r.pg}],'${esc(t.name).replace(/'/g,'')}')">View original page</button>`:''}
+   ${origButtons(r,t,f)}
   </div>`);
+}
+function origButtons(r,t,f){
+  if(!f) return '';
+  const rep=D.reports.find(x=>x.id===r.rep); const nm=esc(t.name).replace(/'/g,'');
+  if(rep&&rep.pages.length>1&&rep.pages.every(p=>D.files[`${rep.src}:${p}`]))
+    return `<button class="btn2" onclick="openFile('${r.src}',[${rep.pages}],'Full report')">View full report (${rep.pages.length} pages)</button>
+      <button class="btn2" style="background:none;margin-top:6px;padding:8px" onclick="openFile('${r.src}',[${r.pg}],'${nm}')">Just the page with this result</button>`;
+  return `<button class="btn2" onclick="openFile('${r.src}',[${r.pg}],'${nm}')">View original page</button>`;
 }
 function openReport(id){
   const rep=D.reports.find(r=>r.id===id); const rs=D.results.filter(r=>r.rep===id&&!r.der);
